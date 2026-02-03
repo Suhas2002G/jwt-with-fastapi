@@ -1,0 +1,88 @@
+step 1: Virtual Env using uv
+uv venv -> activate venv -> uv init
+
+--------------------------------------------------------------------
+
+step 2: Requirements.txt
+fastapi uvicorn pymysql sqlalchemy python-dotenv
+
+--------------------------------------------------------------------
+
+step 3: Install dependencies
+uv add -r requirements.txt
+
+--------------------------------------------------------------------
+
+step 4: Create files: models.py, database.py, schemas.py, .env 
+
+--------------------------------------------------------------------
+
+step 5: Database string into .env file
+DATABASE_URL = "mysql+pymysql://username:password@localhost:3306/db_name"
+
+--------------------------------------------------------------------
+
+step 6: Create Engine (DB connection)
+    from sqlalchemy import create_engine
+    load_dotenv()
+    DATABASE_URL = os.getenv('DATABASE_URL')
+    engine = create_engine(url=DATABASE_URL)
+
+--------------------------------------------------------------------
+
+step 7: Create SessionLocal (FACTORY for sessions)
+    from sqlalchemy.orm import sessionmaker
+    SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False) 
+
+--------------------------------------------------------------------
+
+step 8: Create Base (used by models) NOTE: Every model must inherit from Base
+    from sqlalchemy.orm import declarative_base
+    Base = declarative_base()
+
+--------------------------------------------------------------------
+
+step 9: Create get_db()
+def get_db():
+    db = SessionLocal()   # create session
+    try:
+        yield db          # give it to API
+    finally:
+        db.close()        # always close
+
+--------------------------------------------------------------------
+
+step 10: Create MySQL Models (SQLAlchemy ORM)
+    from .database import Base
+    from sqlalchemy import Column, Integer, String
+
+    class User(Base):
+        __tablename__ = 'user'
+
+        user_id = Column(Integer, primary_key=True, index=True)
+        name = Column(String(100), nullable=False)
+        email = Column(String(100), unique=True, nullable=False)
+        password = Column(String(150), nullable=False)
+
+--------------------------------------------------------------------
+
+step 11: Create tables in DB (VERY IMPORTANT)
+    Base.metadata.create_all(bind=engine)
+###NOTE------------> in main.py file import all models 
+then only table will get created
+
+--------------------------------------------------------------------
+
+step 12: main.py
+from fastapi import FastAPI, Depends
+from sqlalchemy.orm import Session
+
+app = FastAPI()
+
+@app.post("/users")
+def create_user(name: str, email: str, db: Session = Depends(get_db)):
+    user = User(name=name, email=email)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
